@@ -17,6 +17,8 @@ import type { ProjectWithEvent, ReviewContext } from "@/lib/review/types";
 export async function startProjectReview(
   project: ProjectWithEvent,
   openrouter: OpenRouterProvider,
+  // Batch runs leave Entire prizes to the event-wide ranked run.
+  { skipEntire = false }: { skipEntire?: boolean } = {},
 ) {
   const supabase = await createSupabase();
   const github = createGithub();
@@ -89,7 +91,9 @@ export async function startProjectReview(
   }
   const prizeSlugs = optedInSlugs.filter((slug) => !entireSlugs.has(slug));
 
-  const entireOptedIn = optedInSlugs.filter((slug) => entireSlugs.has(slug));
+  const entireOptedIn = skipEntire
+    ? []
+    : optedInSlugs.filter((slug) => entireSlugs.has(slug));
   if (entireOptedIn.length > 0) {
     await persistPrizeResultsBatch(
       context,

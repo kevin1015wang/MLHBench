@@ -23,10 +23,20 @@ export async function persistPrizeResultsBatch(
   context: ReviewContext,
   updates: Record<string, PrizeReviewResult>,
 ) {
-  const existing = (context.project.prize_results ?? {}) as Record<
-    string,
-    PrizeReviewResult
-  >;
+  // Merge into the row as it is now, not as it was when this review
+  // started: the event-wide Entire run (src/lib/entire/event-run.ts) writes
+  // other slugs of the same prize_results while reviews are in flight.
+  const { data: fresh, error: readError } = await context.supabase
+    .from("projects")
+    .select("prize_results")
+    .eq("id", context.project.id)
+    .maybeSingle();
+  if (readError) {
+    console.error("Failed to read prize results before merging", readError);
+  }
+  const existing = (fresh?.prize_results ??
+    context.project.prize_results ??
+    {}) as Record<string, PrizeReviewResult>;
 
   const updatedPrizeResults = {
     ...existing,

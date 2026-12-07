@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import type { EntireEnvStatus } from "@/lib/entire/bin";
+import { streamEntireJudging } from "@/lib/entire/client";
 import type { EntireRunSummary } from "@/lib/entire/event-run";
 import type { PrizeCategory } from "@/lib/store";
 
@@ -30,19 +31,6 @@ interface EntireJudgingDialogProps {
   readonly options: EntireCategoryOption[];
   readonly isAdmin: boolean;
 }
-
-type StreamEvent =
-  | { type: "phase"; phase: string; message: string }
-  | {
-      type: "progress";
-      phase: string;
-      checked: number;
-      total: number;
-      message: string;
-    }
-  | { type: "log"; phase: string; message: string }
-  | { type: "complete"; summary: EntireRunSummary }
-  | { type: "error"; error: string };
 
 const PHASE_LABELS: Record<string, string> = {
   github: "Checking GitHub access",
@@ -144,59 +132,20 @@ export function EntireJudgingDialog({
     setProgress(null);
 
     try {
-      const res = await fetch(`/api/events/${eventId}/entire-judging`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prize_category_id: categoryId }),
-      });
-      if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Failed to start Entire judging");
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let finished = false;
-      const handle = (event: StreamEvent) => {
+      const result = await streamEntireJudging(eventId, categoryId, (event) => {
         if (event.type === "phase") {
           setPhase(event.phase);
           setProgress(null);
-          appendLog(event.message);
         } else if (event.type === "progress") {
           setPhase(event.phase);
           setProgress({ checked: event.checked, total: event.total });
-          appendLog(event.message);
-        } else if (event.type === "log") {
-          appendLog(event.message);
-        } else if (event.type === "complete") {
-          finished = true;
-          setSummary(event.summary);
-          toast.success(
-            `Entire judging finished: ${event.summary.ranked} ranked, ${event.summary.excluded} not ranked.`,
-          );
-        } else if (event.type === "error") {
-          finished = true;
-          setError(event.error);
         }
-      };
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (line.trim()) handle(JSON.parse(line) as StreamEvent);
-        }
-      }
-      if (buffer.trim()) handle(JSON.parse(buffer) as StreamEvent);
-      if (!finished) {
-        setError(
-          "Lost the connection to the server. The run may still be going; results will appear on projects as they're saved.",
-        );
-      }
+        appendLog(event.message);
+      });
+      setSummary(result);
+      toast.success(
+        `Entire judging finished: ${result.ranked} ranked, ${result.excluded} not ranked.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Entire judging failed");
     } finally {

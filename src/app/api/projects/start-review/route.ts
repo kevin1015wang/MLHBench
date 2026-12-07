@@ -18,6 +18,7 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => null);
     const projectId = body?.project_id;
+    const skipEntire = body?.skip_entire === true;
 
     if (typeof projectId !== "string" || !projectId.trim()) {
       return NextResponse.json(
@@ -87,11 +88,11 @@ export async function POST(request: Request) {
     }
 
     after(() =>
-      startProjectReview(project as ProjectWithEvent, openrouter).catch(
-        (processError) => {
-          console.error("Project review processing failed", processError);
-        },
-      ),
+      startProjectReview(project as ProjectWithEvent, openrouter, {
+        skipEntire,
+      }).catch((processError) => {
+        console.error("Project review processing failed", processError);
+      }),
     );
 
     return NextResponse.json({ status: "accepted" }, { status: 201 });

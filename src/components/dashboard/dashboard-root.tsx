@@ -22,8 +22,10 @@ import {
 } from "@/hooks/use-event-presence";
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription";
 import { useSession } from "@/hooks/use-session";
-import { startProjectReview } from "@/lib/data-service";
+import { type BatchRunOptions, startProjectReview } from "@/lib/data-service";
 import { sendReviewTriggeredWebhook } from "@/lib/discord";
+import { streamEntireJudging } from "@/lib/entire/client";
+import { canManageEvent } from "@/lib/event-permissions";
 import type { Project } from "@/lib/store";
 import { useStore } from "@/lib/store";
 
@@ -34,7 +36,10 @@ interface DashboardContextValue {
   presenceUsers: PresenceUser[];
   handleProjectClick: (project: Project) => void;
   handleRunAnalysis: (projectId: string) => Promise<void>;
-  handleBatchRun: (projectIds: string[]) => Promise<void>;
+  handleBatchRun: (
+    projectIds: string[],
+    options?: BatchRunOptions,
+  ) => Promise<void>;
   handleImportClick: () => void;
   handleAddProjectClick: () => void;
 }
@@ -186,8 +191,64 @@ function DashboardContent({ children }: DashboardRootProps) {
     }
   };
 
-  const handleBatchRun = async (projectIds: string[]) => {
+  // Ranks every Entire-judged prize category opted into at this event, one
+  // category at a time. Runs in the background; results reach projects over
+  // Realtime. Only event managers can start it, and only where Bench's
+  // server can run the Entire CLI.
+  const runEntireBatches = async (eventId: string) => {
+    const event = events.find((e) => e.id === eventId);
+    if (!event || !canManageEvent(user, event)) return;
+
+    const { prizeCategories, projects: allProjects } = useStore.getState();
+    const eventProjects = allProjects.filter((p) => p.event_id === eventId);
+    const categories = prizeCategories.filter(
+      (c) =>
+        c.entire_judging &&
+        eventProjects.some((p) =>
+          (p.standardized_opt_in_prizes ?? []).includes(c.slug),
+        ),
+    );
+    if (categories.length === 0) return;
+
+    const status = await fetch("/api/entire/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+    if (!status?.supported) return; // e.g. on Vercel: Entire prizes stay as they are
+    if (!status.ready) {
+      const message =
+        "Entire isn't installed on the server, so Entire prizes weren't judged. Install it from Run All Projects → Entire judging.";
+      toast.warning(message);
+      addNotification({ message, type: "info" });
+      return;
+    }
+
+    for (const category of categories) {
+      const startMessage = `Ranking ${category.name} with Entire…`;
+      toast.info(startMessage);
+      addNotification({ message: startMessage, type: "info" });
+      try {
+        const summary = await streamEntireJudging(eventId, category.id);
+        const message = `Entire ranked ${category.name}: ${summary.ranked} ranked, ${summary.excluded} not ranked.`;
+        toast.success(message);
+        addNotification({ message, type: "info" });
+      } catch (error) {
+        const message = `Entire judging for ${category.name} failed: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`;
+        toast.error(message);
+        addNotification({ message, type: "error" });
+      }
+    }
+  };
+
+  const handleBatchRun = async (
+    projectIds: string[],
+    options: BatchRunOptions = {},
+  ) => {
     if (projectIds.length === 0) return;
+    // Scoring each repo with Entire on its own only makes sense for a single
+    // project's Re-run; batches leave Entire prizes to the ranked run.
+    const skipEntire = projectIds.length > 1 || !!options.entireBatch;
 
     setShowProcessingModal(true);
     queueProcessingProjects(projectIds);
@@ -226,7 +287,7 @@ function DashboardContent({ children }: DashboardRootProps) {
         const projectName =
           projects.find((p) => p.id === projectId)?.project_title || "Project";
         try {
-          await startProjectReview(projectId);
+          await startProjectReview(projectId, { skipEntire });
           return { projectId, ok: true, projectName };
         } catch (error) {
           const message =
@@ -263,6 +324,13 @@ function DashboardContent({ children }: DashboardRootProps) {
           : `Started review for ${successCount} projects`;
       toast.success(successMessage);
       addNotification({ message: successMessage, type: "info" });
+    }
+
+    // The ranked Entire run reads the repos, not the AI review's output, so
+    // it runs alongside the reviews rather than waiting for them.
+    const entireEventId = activeEventId ?? fallbackEventId;
+    if (options.entireBatch && entireEventId) {
+      void runEntireBatches(entireEventId);
     }
   };
 

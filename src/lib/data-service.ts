@@ -167,11 +167,19 @@ export async function remapEventPrizeColumn(
   return response.json();
 }
 
-export async function startProjectReview(projectId: string) {
+// Run All also ranks every Entire-judged prize category for the event.
+export type BatchRunOptions = { entireBatch?: boolean };
+
+// skipEntire: leave Entire-judged prizes to the event-wide ranked run
+// instead of scoring this repo with Entire on its own.
+export async function startProjectReview(
+  projectId: string,
+  { skipEntire = false }: { skipEntire?: boolean } = {},
+) {
   const response = await fetch("/api/projects/start-review", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ project_id: projectId }),
+    body: JSON.stringify({ project_id: projectId, skip_entire: skipEntire }),
   });
 
   if (!response.ok) {
