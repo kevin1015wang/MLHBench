@@ -27,6 +27,19 @@ export async function markProcessing(
   const prizeSlugs = projectRow.standardized_opt_in_prizes ?? [];
   const pendingPrizeResults = createPendingPrizeResults(prizeSlugs);
 
+  // Entire results come from a separate batch run per event (see
+  // src/lib/entire/event-run.ts); re-reviewing one project must not wipe
+  // them.
+  const existingResults = (projectRow.prize_results ?? {}) as Record<
+    string,
+    PrizeReviewResult
+  >;
+  for (const slug of prizeSlugs) {
+    if (existingResults[slug]?.source === "entire") {
+      pendingPrizeResults[slug] = existingResults[slug];
+    }
+  }
+
   const startedAt = new Date().toISOString();
   const { error } = await supabase
     .from("projects")

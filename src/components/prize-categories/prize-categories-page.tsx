@@ -434,9 +434,11 @@ export function PrizeCategoriesPage() {
                   <h3 className="font-semibold text-foreground">
                     {category.name}
                   </h3>
-                  <Badge variant="secondary" className="font-mono text-xs">
-                    {category.slug}
-                  </Badge>
+                  {category.entire_judging && (
+                    <Badge className="text-xs bg-(--mlh-purple) text-white">
+                      Judged by Entire
+                    </Badge>
+                  )}
                   {!canEditCategory(category) && (
                     <Badge variant="outline" className="text-xs">
                       {category.owner_user_id === null
@@ -445,9 +447,9 @@ export function PrizeCategoriesPage() {
                     </Badge>
                   )}
                 </div>
-                {(category.alias_slugs ?? []).length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {(category.alias_slugs ?? []).map((alias) => (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {[category.slug, ...(category.alias_slugs ?? [])].map(
+                    (alias) => (
                       <Badge
                         key={alias}
                         variant="outline"
@@ -455,9 +457,9 @@ export function PrizeCategoriesPage() {
                       >
                         {alias}
                       </Badge>
-                    ))}
-                  </div>
-                )}
+                    ),
+                  )}
+                </div>
                 {category.find_words.length > 0 && (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {category.find_words.map((word) => (
@@ -472,7 +474,9 @@ export function PrizeCategoriesPage() {
                   </div>
                 )}
                 <p className="text-sm text-muted-foreground line-clamp-2 pt-1">
-                  {category.system_prompt}
+                  {category.entire_judging
+                    ? "Scored by the Entire judge CLI: per project on Re-run, ranked per event from the event page."
+                    : category.system_prompt}
                 </p>
               </div>
               {canEditCategory(category) && (

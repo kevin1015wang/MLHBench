@@ -254,6 +254,11 @@ create table prize_categories (
 
   system_prompt text not null,
 
+  -- Judged by the Entire judge CLI (https://github.com/MLH/entire-judging-app)
+  -- as one batch per event, instead of the per-project LLM prize agent.
+  -- system_prompt/find_words are unused for these categories.
+  entire_judging boolean not null default false,
+
   -- Null = a global category the admin curates (visible to everyone);
   -- otherwise private to that user and the co-judges on their events.
   owner_user_id uuid references users(id) on delete cascade,

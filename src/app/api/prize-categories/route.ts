@@ -18,6 +18,7 @@ export async function POST(request: Request) {
       typeof body?.short_name === "string" ? body.short_name.trim() : "";
     const systemPrompt =
       typeof body?.system_prompt === "string" ? body.system_prompt.trim() : "";
+    const entireJudging = body?.entire_judging === true;
     const slug =
       typeof body?.slug === "string" && body.slug.trim()
         ? slugify(body.slug)
@@ -45,7 +46,9 @@ export async function POST(request: Request) {
     if (!slug) {
       return NextResponse.json({ error: "slug is required" }, { status: 400 });
     }
-    if (!systemPrompt) {
+    // Entire-judged categories are scored by the Entire judge CLI, which
+    // doesn't use a prompt.
+    if (!systemPrompt && !entireJudging) {
       return NextResponse.json(
         { error: "system_prompt is required" },
         { status: 400 },
@@ -63,6 +66,7 @@ export async function POST(request: Request) {
         system_prompt: systemPrompt,
         find_words: findWords,
         alias_slugs: aliasSlugs,
+        entire_judging: entireJudging,
         owner_user_id: ownerUserId,
       })
       .select()
