@@ -13,7 +13,9 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 800;
+// Vercel Hobby caps this at 300. Entire can't run on Vercel anyway (see
+// entireUnsupportedReason); locally the run isn't bound by it.
+export const maxDuration = 300;
 
 // Runs the Entire judge over every project in the event opted into an
 // Entire-enabled prize category. Streams NDJSON progress events; results
