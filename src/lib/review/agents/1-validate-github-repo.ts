@@ -46,11 +46,14 @@ export const validateGithubRepoAgent: ReviewAgent<GithubRepoInfo> = async (
   const { content: repoContent, truncated: repoContentTruncated } =
     await getRepoContent(context.github, repoInfo);
   if (!repoContent) {
+    // The repo passed the accessibility check above, so this is a fetch
+    // problem (timeouts, rate limits), not the team's fault: mark it
+    // errored so "Process all" and "Re-run failed" pick it up again.
     await setProjectStatus(
       context.supabase,
       context.project.id,
-      "invalid:github_inaccessible",
-      "Failed to fetch repository content.",
+      "errored",
+      "Failed to fetch repository content. Try re-running.",
     );
     return { ok: false };
   }
