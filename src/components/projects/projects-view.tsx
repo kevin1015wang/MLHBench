@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Calendar, Folder, Pencil, Sparkles } from "lucide-react";
+import { ArrowRight, Calendar, Folder, Pencil } from "lucide-react";
 import Image from "next/image";
 import * as React from "react";
 import { useState } from "react";
@@ -19,13 +19,17 @@ import {
 } from "@/components/ui/tooltip";
 import type { PresenceUser } from "@/hooks/use-event-presence";
 import { useSession } from "@/hooks/use-session";
+import type { BatchRunOptions } from "@/lib/data-service";
 import { canManageEvent } from "@/lib/event-permissions";
 import type { Event, Project } from "@/lib/store";
 import { useStore } from "@/lib/store";
 
 interface ProjectsViewProps {
   readonly onRunAnalysis: (projectId: string) => void;
-  readonly onBatchRun: (projectIds: string[]) => void;
+  readonly onBatchRun: (
+    projectIds: string[],
+    options?: BatchRunOptions,
+  ) => void;
   readonly onImport: () => void;
   readonly onAddProject: () => void;
   readonly onProjectClick: (project: Project) => void;
@@ -268,18 +272,6 @@ export function ProjectsView({
                   Edit Event
                 </Badge>
               )}
-
-              {/* Batch-judge Entire prize categories */}
-              {showEntire && (
-                <Badge
-                  variant="outline"
-                  className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                  onClick={() => setEntireOpen(true)}
-                >
-                  <Sparkles className="w-3 h-3 mr-1" />
-                  Entire judging
-                </Badge>
-              )}
             </div>
           </div>
         </div>
@@ -328,6 +320,7 @@ export function ProjectsView({
           projects={filteredProjects}
           onRunAnalysis={onRunAnalysis}
           onBatchRun={onBatchRun}
+          onEntireJudging={showEntire ? () => setEntireOpen(true) : undefined}
           onImport={onImport}
           onAddProject={onAddProject}
           onProjectClick={onProjectClick}

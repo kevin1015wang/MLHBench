@@ -57,6 +57,7 @@ import type { PresenceUser } from "@/hooks/use-event-presence";
 import { usePrizeCategories } from "@/hooks/use-prize-categories";
 import { useSession } from "@/hooks/use-session";
 import { exportProjectsToCSV } from "@/lib/csv-export";
+import type { BatchRunOptions } from "@/lib/data-service";
 import {
   type FilterState,
   loadFilterState,
@@ -243,7 +244,11 @@ function TableNumberCell({ project }: { readonly project: Project }) {
 interface ProjectTableProps {
   readonly projects: Project[];
   readonly onRunAnalysis: (projectId: string) => void;
-  readonly onBatchRun: (projectIds: string[]) => void;
+  readonly onBatchRun: (
+    projectIds: string[],
+    options?: BatchRunOptions,
+  ) => void;
+  readonly onEntireJudging?: () => void;
   readonly onImport: () => void;
   readonly onAddProject: () => void;
   readonly onProjectClick: (project: Project) => void;
@@ -291,6 +296,7 @@ export function ProjectTable({
   projects,
   onRunAnalysis,
   onBatchRun,
+  onEntireJudging,
   onImport,
   onAddProject,
   onProjectClick,
@@ -1509,7 +1515,7 @@ export function ProjectTable({
       .map((p) => p.id);
 
     if (allIds.length > 0) {
-      onBatchRun(allIds);
+      onBatchRun(allIds, { entireBatch: true });
     }
   };
 
@@ -1556,6 +1562,7 @@ export function ProjectTable({
           onRunAll={canRunAll ? handleRunAll : undefined}
           onRunSelected={(ids) => onBatchRun(ids)}
           onRerunFailed={handleRerunFailed}
+          onEntireJudging={onEntireJudging}
           onImport={viewMode === "judging" ? handleExportCSV : onImport}
           onAddProject={onAddProject}
           viewMode={viewMode}

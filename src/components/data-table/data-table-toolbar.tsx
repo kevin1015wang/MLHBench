@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -19,11 +20,13 @@ import {
 } from "@/components/projects/project-judges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -37,6 +40,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ProjectJudge } from "@/lib/store";
+import { cn } from "@/lib/utils";
 
 export type ViewMode = "default" | "judging" | "review";
 
@@ -88,6 +92,9 @@ interface DataTableToolbarProps<TData> {
   onRunAll?: () => void;
   onRunSelected?: (selectedIds: string[]) => void;
   onRerunFailed?: () => void;
+  // Set when the event has Entire-judged prize categories; adds an
+  // "Entire judging" option to the Run All Projects dropdown.
+  onEntireJudging?: () => void;
   onImport?: () => void;
   onAddProject?: () => void;
   viewMode?: ViewMode;
@@ -140,6 +147,7 @@ export function DataTableToolbar<TData>({
   onRunAll,
   onRunSelected,
   onRerunFailed,
+  onEntireJudging,
   onImport,
   onAddProject,
   viewMode = "default",
@@ -833,17 +841,68 @@ export function DataTableToolbar<TData>({
             only show this once specific projects are selected -- no bare
             "Run All Projects" affordance that could burn through a whole
             quota in one click. */}
-        {(onRunAll || (onRunSelected && hasSelection)) && (
-          <Button
-            onClick={handleRunClick}
-            variant={runButtonVariant === "default" ? "default" : "outline"}
-            className={runButtonClassName}
-          >
-            <Play className="h-4 w-4" />
-            {hasSelection
-              ? `Run ${selectedIds.length} Selected`
-              : "Run All Projects"}
-          </Button>
+        {onRunAll && onEntireJudging && !hasSelection ? (
+          <ButtonGroup>
+            <Button
+              onClick={handleRunClick}
+              variant={runButtonVariant === "default" ? "default" : "outline"}
+              className={runButtonClassName}
+            >
+              <Play className="h-4 w-4" />
+              Run All Projects
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant={
+                    runButtonVariant === "default" ? "default" : "outline"
+                  }
+                  className={cn(
+                    runButtonClassName,
+                    "px-2",
+                    runButtonVariant === "default" &&
+                      "border-l border-white/25",
+                  )}
+                  aria-label="More run options"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuItem onSelect={handleRunClick} className="gap-2">
+                  <Play className="h-4 w-4" />
+                  <div>
+                    <div>Run All Projects</div>
+                    <div className="text-xs text-muted-foreground">
+                      AI code and prize review
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onEntireJudging} className="gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  <div>
+                    <div>Entire judging…</div>
+                    <div className="text-xs text-muted-foreground">
+                      Rank Entire prize categories
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ButtonGroup>
+        ) : (
+          (onRunAll || (onRunSelected && hasSelection)) && (
+            <Button
+              onClick={handleRunClick}
+              variant={runButtonVariant === "default" ? "default" : "outline"}
+              className={runButtonClassName}
+            >
+              <Play className="h-4 w-4" />
+              {hasSelection
+                ? `Run ${selectedIds.length} Selected`
+                : "Run All Projects"}
+            </Button>
+          )
         )}
         {hasFailedProjects && onRerunFailed && (
           <Button onClick={onRerunFailed} variant="outline" className="gap-2">
