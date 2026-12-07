@@ -5,7 +5,9 @@ import {
 import { decryptSecret } from "@/lib/crypto/secret-box";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const REVIEW_MODEL_ID = "google/gemini-2.5-flash";
+// Must be a model OpenRouter still serves (https://openrouter.ai/models)
+// with structured outputs and a context window big enough for a repo pack.
+export const REVIEW_MODEL_ID = "google/gemini-3.8-flash";
 
 export class MissingOpenRouterKeyError extends Error {
   constructor() {
