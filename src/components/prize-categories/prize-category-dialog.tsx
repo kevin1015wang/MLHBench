@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +43,7 @@ export function PrizeCategoryDialog({
   const [shortName, setShortName] = useState("");
   const [systemPrompt, setSystemPrompt] = useState("");
   const [findWords, setFindWords] = useState("");
+  const [entireJudging, setEntireJudging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,6 +59,7 @@ export function PrizeCategoryDialog({
       setShortName(prizeCategory.short_name ?? "");
       setSystemPrompt(prizeCategory.system_prompt);
       setFindWords((prizeCategory.find_words ?? []).join(", "));
+      setEntireJudging(prizeCategory.entire_judging ?? false);
     } else {
       setName(initialValues?.name ?? "");
       setSlugsInput(initialValues?.slug ?? "");
@@ -64,6 +67,7 @@ export function PrizeCategoryDialog({
       setShortName("");
       setSystemPrompt("");
       setFindWords("");
+      setEntireJudging(false);
     }
     setError(null);
   }, [open, prizeCategory, initialValues]);
@@ -87,7 +91,7 @@ export function PrizeCategoryDialog({
   const canSubmit =
     name.trim() &&
     parsedSlugs.length > 0 &&
-    systemPrompt.trim() &&
+    (entireJudging || systemPrompt.trim()) &&
     !isSubmitting;
 
   const handleSubmit = async () => {
@@ -108,6 +112,7 @@ export function PrizeCategoryDialog({
         .map((w) => w.trim())
         .filter(Boolean),
       alias_slugs: aliasSlugs,
+      entire_judging: entireJudging,
     };
 
     try {
@@ -209,34 +214,63 @@ export function PrizeCategoryDialog({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="prize-find-words">
-              Keyword Pre-filter
-              <span className="text-xs font-normal text-muted-foreground ml-2">
-                Optional, comma-separated. Skips the AI call if none appear in
-                the repo.
+          <label
+            htmlFor="prize-entire-judging"
+            className="flex items-start gap-3 rounded-md border border-border p-3 cursor-pointer"
+          >
+            <Checkbox
+              id="prize-entire-judging"
+              checked={entireJudging}
+              onCheckedChange={(checked) => setEntireJudging(checked === true)}
+              disabled={isSubmitting}
+              className="mt-0.5"
+            />
+            <span className="space-y-1">
+              <span className="block text-sm font-medium">
+                Judge with Entire
               </span>
-            </Label>
-            <Input
-              id="prize-find-words"
-              value={findWords}
-              onChange={(e) => setFindWords(e.target.value)}
-              placeholder="gemini, generativeai, gemini-pro"
-              disabled={isSubmitting}
-            />
-          </div>
+              <span className="block text-xs text-muted-foreground">
+                Score this category with the Entire judge CLI instead of the AI
+                prize agent. Re-running a project scores its repo on its own;
+                "Entire judging" on the event page ranks every opted-in repo
+                together. It needs Bench running on a machine where Entire can
+                be installed.
+              </span>
+            </span>
+          </label>
 
-          <div className="space-y-2">
-            <Label htmlFor="prize-system-prompt">System Prompt</Label>
-            <Textarea
-              id="prize-system-prompt"
-              value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-              placeholder="Describe what counts as valid usage of this technology, and what to look for in the code..."
-              className="min-h-32"
-              disabled={isSubmitting}
-            />
-          </div>
+          {!entireJudging && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="prize-find-words">
+                  Keyword Pre-filter
+                  <span className="text-xs font-normal text-muted-foreground ml-2">
+                    Optional, comma-separated. Skips the AI call if none appear
+                    in the repo.
+                  </span>
+                </Label>
+                <Input
+                  id="prize-find-words"
+                  value={findWords}
+                  onChange={(e) => setFindWords(e.target.value)}
+                  placeholder="gemini, generativeai, gemini-pro"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="prize-system-prompt">System Prompt</Label>
+                <Textarea
+                  id="prize-system-prompt"
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  placeholder="Describe what counts as valid usage of this technology, and what to look for in the code..."
+                  className="min-h-32"
+                  disabled={isSubmitting}
+                />
+              </div>
+            </>
+          )}
 
           {error && (
             <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm p-3 rounded-md">

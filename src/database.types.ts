@@ -241,6 +241,7 @@ export type Database = {
         Row: {
           alias_slugs: string[]
           created_at: string
+          entire_judging: boolean
           find_words: string[]
           id: string
           name: string
@@ -253,6 +254,7 @@ export type Database = {
         Insert: {
           alias_slugs?: string[]
           created_at?: string
+          entire_judging?: boolean
           find_words?: string[]
           id?: string
           name: string
@@ -265,6 +267,7 @@ export type Database = {
         Update: {
           alias_slugs?: string[]
           created_at?: string
+          entire_judging?: boolean
           find_words?: string[]
           id?: string
           name?: string

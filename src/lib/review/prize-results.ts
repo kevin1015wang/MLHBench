@@ -4,6 +4,19 @@ import type { ReviewContext } from "@/lib/review/types";
 export type PrizeReviewResult = {
   status: "valid" | "invalid" | "processing" | "errored" | "unprocessed";
   message: string;
+  // Set on results written by the Entire judge (src/lib/entire/), so the
+  // per-project review pipeline leaves them alone when it re-runs.
+  source?: "entire";
+  entire?: {
+    rank: number | null;
+    total: number | null;
+    composite: number | null;
+    grade_process: number | null;
+    grade_solution: number | null;
+    integrity_flag: boolean;
+    lenses: Record<string, number | null>;
+    judged_at: string;
+  };
 };
 
 export async function persistPrizeResultsBatch(

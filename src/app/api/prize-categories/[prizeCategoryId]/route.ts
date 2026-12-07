@@ -78,9 +78,13 @@ export async function PATCH(
       }
       updates.slug = slug;
     }
+    if (typeof body?.entire_judging === "boolean") {
+      updates.entire_judging = body.entire_judging;
+    }
     if (typeof body?.system_prompt === "string") {
       const systemPrompt = body.system_prompt.trim();
-      if (!systemPrompt) {
+      // Entire-judged categories don't use a prompt, so it may be blank.
+      if (!systemPrompt && body?.entire_judging !== true) {
         return NextResponse.json(
           { error: "system_prompt cannot be empty" },
           { status: 400 },

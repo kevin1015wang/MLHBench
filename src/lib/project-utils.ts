@@ -45,6 +45,10 @@ export function getPrizeStatusDisplay(
     status = "errored";
     message = result?.message;
   }
+  if (status === "unprocessed" && result?.message) {
+    // e.g. Entire-judged prizes explain that they're run from the event page.
+    message = result.message;
+  }
 
   return { status, message };
 }

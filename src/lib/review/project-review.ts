@@ -1,9 +1,12 @@
 import type { OpenRouterProvider } from "@openrouter/ai-sdk-provider";
+import { getPrizeCategoriesForOwner } from "@/lib/auth/event-access";
+import { judgeProjectWithEntire } from "@/lib/entire/event-run";
 import { validateGithubRepoAgent } from "@/lib/review/agents/1-validate-github-repo";
 import { hackingTimelineAgent } from "@/lib/review/agents/2-hacking-timeline";
 import { codeReviewAgent } from "@/lib/review/agents/3-code-review";
 import { prizeCategoryReviewAgent } from "@/lib/review/agents/4-prize-category-review";
 import { createGithub } from "@/lib/review/github";
+import { persistPrizeResultsBatch } from "@/lib/review/prize-results";
 import {
   createSupabase,
   markProcessing,
@@ -68,7 +71,40 @@ export async function startProjectReview(
     null,
   );
 
-  const prizeSlugs = project.standardized_opt_in_prizes || [];
+  const optedInSlugs = project.standardized_opt_in_prizes || [];
+
+  // Entire-judged categories are scored per event in one batch by the
+  // Entire judge, not by the per-project prize agent.
+  let entireSlugs = new Set<string>();
+  try {
+    const categories = await getPrizeCategoriesForOwner(
+      project.event?.owner_user_id ?? null,
+    );
+    entireSlugs = new Set(
+      categories.filter((c) => c.entire_judging).map((c) => c.slug),
+    );
+  } catch (error) {
+    // The prize agent reports category-loading failures itself.
+    console.error("Failed to load prize categories for Entire check", error);
+  }
+  const prizeSlugs = optedInSlugs.filter((slug) => !entireSlugs.has(slug));
+
+  const entireOptedIn = optedInSlugs.filter((slug) => entireSlugs.has(slug));
+  if (entireOptedIn.length > 0) {
+    await persistPrizeResultsBatch(
+      context,
+      Object.fromEntries(
+        entireOptedIn.map((slug) => [
+          slug,
+          {
+            status: "processing" as const,
+            source: "entire" as const,
+            message: "Waiting for the AI prize review, then Entire judge runs…",
+          },
+        ]),
+      ),
+    );
+  }
 
   if (prizeSlugs.length > 0) {
     console.debug(
@@ -83,6 +119,37 @@ export async function startProjectReview(
     );
 
     await prizeCategoryReviewAgent(context, prizeSlugs);
+  }
+
+  // Entire scores this repo on its own (the event-wide batch ranks it).
+  // Runs after the AI prize agent so their prize_results writes don't race.
+  if (entireOptedIn.length > 0) {
+    await setProjectStatus(
+      supabase,
+      context.project.id,
+      "processing:prize_category_review",
+      "Running Entire judge…",
+    );
+    await persistPrizeResultsBatch(
+      context,
+      Object.fromEntries(
+        entireOptedIn.map((slug) => [
+          slug,
+          {
+            status: "processing" as const,
+            source: "entire" as const,
+            message: "Entire judge is running…",
+          },
+        ]),
+      ),
+    );
+    const entireResults = await judgeProjectWithEntire({
+      projectId: project.id,
+      githubUrl: project.github_url,
+      startsAt: project.event?.starts_at ?? null,
+      slugs: entireOptedIn,
+    });
+    await persistPrizeResultsBatch(context, entireResults);
   }
 
   console.debug(

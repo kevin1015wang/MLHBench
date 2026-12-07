@@ -1,10 +1,14 @@
 "use client";
 
-import { ArrowRight, Calendar, Folder, Pencil } from "lucide-react";
+import { ArrowRight, Calendar, Folder, Pencil, Sparkles } from "lucide-react";
 import Image from "next/image";
 import * as React from "react";
 import { useState } from "react";
 import { EditEventDialog } from "@/components/events/edit-event-dialog";
+import {
+  type EntireCategoryOption,
+  EntireJudgingDialog,
+} from "@/components/events/entire-judging-dialog";
 import { ProjectTable } from "@/components/projects/project-table";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -14,6 +18,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { PresenceUser } from "@/hooks/use-event-presence";
+import { useSession } from "@/hooks/use-session";
+import { canManageEvent } from "@/lib/event-permissions";
 import type { Event, Project } from "@/lib/store";
 import { useStore } from "@/lib/store";
 
@@ -36,18 +42,44 @@ export function ProjectsView({
   eventId,
   presenceUsers,
 }: ProjectsViewProps) {
-  const { projects, selectedEventId, events, updateEvent } = useStore();
+  const { projects, selectedEventId, events, updateEvent, prizeCategories } =
+    useStore();
+  const { user } = useSession();
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  const [entireOpen, setEntireOpen] = useState(false);
 
   const activeEventId = eventId ?? selectedEventId ?? null;
 
-  const filteredProjects = activeEventId
-    ? projects.filter((p) => p.event_id === activeEventId)
-    : projects;
+  const filteredProjects = React.useMemo(
+    () =>
+      activeEventId
+        ? projects.filter((p) => p.event_id === activeEventId)
+        : projects,
+    [projects, activeEventId],
+  );
 
   const activeEvent = activeEventId
     ? events.find((e) => e.id === activeEventId)
     : null;
+
+  // Entire-judged prize categories that this event's projects opted into.
+  const entireOptions = React.useMemo<EntireCategoryOption[]>(
+    () =>
+      prizeCategories
+        .filter((category) => category.entire_judging)
+        .map((category) => ({
+          category,
+          projectCount: filteredProjects.filter((p) =>
+            (p.standardized_opt_in_prizes ?? []).includes(category.slug),
+          ).length,
+        }))
+        .filter((option) => option.projectCount > 0),
+    [prizeCategories, filteredProjects],
+  );
+  const showEntire =
+    !!activeEvent &&
+    entireOptions.length > 0 &&
+    canManageEvent(user, activeEvent);
 
   const projectsTitle = activeEvent?.name;
   const eventLogoUrl = activeEvent?.logo_url ?? null;
@@ -236,6 +268,18 @@ export function ProjectsView({
                   Edit Event
                 </Badge>
               )}
+
+              {/* Batch-judge Entire prize categories */}
+              {showEntire && (
+                <Badge
+                  variant="outline"
+                  className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  onClick={() => setEntireOpen(true)}
+                >
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  Entire judging
+                </Badge>
+              )}
             </div>
           </div>
         </div>
@@ -291,6 +335,17 @@ export function ProjectsView({
           presenceUsers={presenceUsers}
         />
       </div>
+
+      {activeEvent && (
+        <EntireJudgingDialog
+          open={entireOpen}
+          onOpenChange={setEntireOpen}
+          eventId={activeEvent.id}
+          hasStartTime={!!activeEvent.starts_at}
+          options={entireOptions}
+          isAdmin={user?.role === "admin"}
+        />
+      )}
 
       <EditEventDialog
         event={editingEvent}
